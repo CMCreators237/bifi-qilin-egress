@@ -69,7 +69,7 @@ async function testProxy(p) {
   let dispatcher;
   try { dispatcher = new ProxyAgent(url); } catch { return { ok: false, err: 'agent' }; }
   const ac = new AbortController();
-  const tm = setTimeout(() => ac.abort(), 6000);
+  const tm = setTimeout(() => ac.abort(), 4000);
   const st = performance.now();
   try {
     const r = await fetch(HEALTH + '?cb=' + Math.random().toString(36).slice(2, 8), {
@@ -82,7 +82,7 @@ async function testProxy(p) {
     return { ok, status: r.status, ms, cf: r.headers.get('cf-mitigated') || r.headers.get('server') || '' };
   } catch (e) {
     return { ok: false, status: 0, ms: Math.round(performance.now() - st), err: String(e.name || e) };
-  } finally { clearTimeout(tm); try { await dispatcher.close(); } catch {} }
+  } finally { clearTimeout(tm); try { dispatcher.close().catch(() => {}); dispatcher.destroy?.(); } catch {} }
 }
 async function harvest() {
   const all = new Set(readSeed());
@@ -96,7 +96,7 @@ async function harvest() {
     if (!/^\d{1,3}(\.\d{1,3}){3}:\d+$/.test(line)) continue;
     all.add(line);
   }
-  return [...all];
+  return [...all].slice(0, 600);
 }
 async function validateAll(list) {
   const out = [];
@@ -108,7 +108,7 @@ async function validateAll(list) {
       if (r.ok) out.push({ proxy: 'http://' + p.replace(/^https?:\/\//, ''), ms: r.ms, status: r.status });
     }
   }
-  await Promise.all(Array.from({ length: 60 }, () => worker()));
+  await Promise.all(Array.from({ length: 80 }, () => worker()));
   out.sort((a, b) => a.ms - b.ms);
   return out;
 }

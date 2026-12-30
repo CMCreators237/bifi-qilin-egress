@@ -32,9 +32,9 @@ async function makeDispatcher(proxy) {
   const url = proxy.startsWith('http') ? proxy : 'http://' + proxy;
   return new ProxyAgent(url);
 }
-async function probeOne(name, url, disp) {
+async function probeOne(name, url, disp, timeoutMs = 8000) {
   const ac = new AbortController();
-  const tm = setTimeout(() => ac.abort(), 8000);
+  const tm = setTimeout(() => ac.abort(), timeoutMs);
   const st = performance.now();
   try {
     const r = await fetch(url, { signal: ac.signal, dispatcher: disp || undefined, redirect: 'manual', headers: HDR });
@@ -67,22 +67,22 @@ async function chooseProxy(force = false) {
       if (fresh.length) proxies = fresh;
     }
   } catch {}
-  const candidates = proxies.slice(0, 12);
+  const candidates = proxies.slice(0, 6);
   for (const p of candidates.sort(() => Math.random() - 0.5)) {
     let d;
     try {
       d = await makeDispatcher(p);
-      const r = await probeOne('health', TARGETS[0][1] + '?cb=' + Date.now(), d);
+      const r = await probeOne('health', TARGETS[0][1] + '?cb=' + Date.now(), d, 4000);
       if (r.ok) {
-        try { if (dispatcher) await dispatcher.close(); } catch {}
+        try { dispatcher?.destroy?.(); } catch {}
         dispatcher = d; activeProxy = p;
         log({ phase: 'egress', proxy: p, ms: r.ms });
         return;
       }
-      try { await d.close(); } catch {}
-    } catch { try { await d?.close(); } catch {} }
+      try { d?.destroy?.(); } catch {}
+    } catch { try { d?.destroy?.(); } catch {} }
   }
-  try { if (dispatcher) await dispatcher.close(); } catch {}
+  try { dispatcher?.destroy?.(); } catch {}
   dispatcher = null; activeProxy = '';
   log({ phase: 'egress', proxy: 'direct-fallback' });
 }
@@ -128,7 +128,7 @@ async function flushStatus(force = false) {
     const token = process.env.GITHUB_TOKEN;
     if (token) {
       const headers = { authorization: 'Bearer ' + token, accept: 'application/vnd.github+json', 'content-type': 'application/json', 'user-agent': 'cm-killer' };
-      const g = await fetch(`${GH}/repos/${REPO}/contents/status.json?ref=main`, { headers });
+      const g = await fetch(`${GH}/repos/${REPO}/contents/status.json?ref=main`, { headers, signal: AbortSignal.timeout(15000) });
       let sha;
       if (g.status === 200) { try { sha = (await g.json()).sha; } catch {} }
       const body = {
@@ -138,7 +138,7 @@ async function flushStatus(force = false) {
         committer: { name: 'CM Killer', email: 'cm@local' },
       };
       if (sha) body.sha = sha;
-      await fetch(`${GH}/repos/${REPO}/contents/status.json`, { method: 'PUT', headers, body: JSON.stringify(body) });
+      await fetch(`${GH}/repos/${REPO}/contents/status.json`, { method: 'PUT', headers, body: JSON.stringify(body), signal: AbortSignal.timeout(15000) });
     }
   } catch (e) { log({ phase: 'flush_err', err: String(e.message || e) }); }
   if (force || windowSamples.length >= 4) {
