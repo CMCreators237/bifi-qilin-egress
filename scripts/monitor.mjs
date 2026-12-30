@@ -56,6 +56,17 @@ async function chooseProxy(force = false) {
   if (proxies.length === 0) return;
   if (!force && Date.now() < nextProxyAt && dispatcher) return;
   nextProxyAt = Date.now() + 120000;
+  // Pick up the pool published by egress.yml on main (do not depend on stale checkout)
+  try {
+    const ac = new AbortController();
+    const tm = setTimeout(() => ac.abort(), 5000);
+    const pr = await fetch(`https://raw.githubusercontent.com/${REPO}/main/proxies.txt?cb=${Date.now()}`, { signal: ac.signal });
+    clearTimeout(tm);
+    if (pr.status === 200) {
+      const fresh = (await pr.text()).split(/[,\s]+/).map((s) => s.trim()).filter(Boolean);
+      if (fresh.length) proxies = fresh;
+    }
+  } catch {}
   const candidates = proxies.slice(0, 12);
   for (const p of candidates.sort(() => Math.random() - 0.5)) {
     let d;
@@ -154,7 +165,8 @@ async function main() {
       windowSamples.push(r);
       series.push(r);
       if (name === 'health') {
-        if (r.ok) healthFailConsec = 0; else healthFailConsec++;
+        // CF 403 on direct runner egress is an egress block, not a target blackout
+        if (r.ok || r.status === 403) healthFailConsec = 0; else healthFailConsec++;
       }
     }
     if (Date.now() - lastFlush >= FLUSH_MS) {
