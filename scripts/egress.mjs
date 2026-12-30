@@ -82,7 +82,7 @@ async function testProxy(p) {
     return { ok, status: r.status, ms, cf: r.headers.get('cf-mitigated') || r.headers.get('server') || '' };
   } catch (e) {
     return { ok: false, status: 0, ms: Math.round(performance.now() - st), err: String(e.name || e) };
-  } finally { clearTimeout(tm); try { dispatcher.close().catch(() => {}); dispatcher.destroy?.(); } catch {} }
+  } finally { clearTimeout(tm); try { dispatcher.close().catch(() => {}); } catch {} }
 }
 async function harvest() {
   const all = new Set(readSeed());

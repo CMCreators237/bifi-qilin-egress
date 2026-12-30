@@ -74,15 +74,15 @@ async function chooseProxy(force = false) {
       d = await makeDispatcher(p);
       const r = await probeOne('health', TARGETS[0][1] + '?cb=' + Date.now(), d, 4000);
       if (r.ok) {
-        try { dispatcher?.destroy?.(); } catch {}
+        try { dispatcher?.close?.().catch(() => {}); } catch {}
         dispatcher = d; activeProxy = p;
         log({ phase: 'egress', proxy: p, ms: r.ms });
         return;
       }
-      try { d?.destroy?.(); } catch {}
-    } catch { try { d?.destroy?.(); } catch {} }
+      try { d?.close?.().catch(() => {}); } catch {}
+    } catch { try { d?.close?.().catch(() => {}); } catch {} }
   }
-  try { dispatcher?.destroy?.(); } catch {}
+  try { dispatcher?.close?.().catch(() => {}); } catch {}
   dispatcher = null; activeProxy = '';
   log({ phase: 'egress', proxy: 'direct-fallback' });
 }
