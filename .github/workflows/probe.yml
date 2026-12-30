@@ -1,0 +1,48 @@
+name: qilin-probe
+on:
+  workflow_dispatch:
+    inputs:
+      profile:
+        description: "ovpn profile path"
+        required: false
+        default: "profiles/DE.ovpn"
+      expect_country:
+        description: "expected egress country code"
+        required: false
+        default: "DE"
+permissions:
+  contents: read
+concurrency:
+  group: bifi-qilin-probe
+  cancel-in-progress: false
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Install tools
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq openvpn curl jq ca-certificates >/dev/null
+          npm i --no-save undici@6 >/dev/null
+      - name: FastVPN connect + egress check
+        env:
+          FASTVPN_USER: ${{ secrets.FASTVPN_USER }}
+          FASTVPN_PASS: ${{ secrets.FASTVPN_PASS }}
+          VPN_PROFILE: ${{ inputs.profile }}
+          VPN_EXPECT_COUNTRY: ${{ inputs.expect_country }}
+        run: bash scripts/vpn.sh
+      - name: Egress probe
+        run: node scripts/egress.mjs --probe
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: qilin-probe
+          path: |
+            egress-check.json
+            /tmp/bifi-vpn/result.json
+          retention-days: 1

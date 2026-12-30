@@ -1,0 +1,48 @@
+name: qilin-egress
+on:
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: "run id"
+        required: false
+        default: "bifi-20261230-manual"
+      duration_sec:
+        description: "duration seconds"
+        required: false
+        default: "3600"
+      pool_limit:
+        description: "max proxies kept"
+        required: false
+        default: "60"
+permissions:
+  contents: write
+concurrency:
+  group: bifi-qilin-egress
+  cancel-in-progress: false
+jobs:
+  egress:
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    env:
+      RUN_ID: ${{ inputs.run_id }}
+      DURATION_MS: ${{ fromJSON(inputs.duration_sec) * 1000 }}
+      POOL_LIMIT: ${{ inputs.pool_limit }}
+      CM_PAT: ${{ secrets.CM_PAT }}
+      GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Install undici
+        run: npm i --no-save undici@6 >/dev/null
+      - name: Egress loop
+        run: node scripts/egress.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: qilin-egress
+          path: |
+            proxies.txt
+            egress.json
+          retention-days: 1

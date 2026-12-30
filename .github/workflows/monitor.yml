@@ -1,0 +1,43 @@
+name: qilin-monitor
+on:
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: "run id"
+        required: false
+        default: "bifi-20261230-manual"
+      duration_sec:
+        description: "duration seconds"
+        required: false
+        default: "4500"
+permissions:
+  contents: write
+concurrency:
+  group: bifi-qilin-monitor
+  cancel-in-progress: false
+jobs:
+  monitor:
+    runs-on: ubuntu-latest
+    timeout-minutes: 80
+    env:
+      RUN_ID: ${{ inputs.run_id }}
+      DURATION_MS: ${{ fromJSON(inputs.duration_sec) * 1000 }}
+      GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Install undici
+        run: npm i --no-save undici@6 >/dev/null
+      - name: Monitor target availability
+        run: node scripts/monitor.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: qilin-monitor
+          path: |
+            status.json
+            monitor-summary.json
+            monitor-timeseries.json
+          retention-days: 1
