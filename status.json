@@ -1,0 +1,1 @@
+[{"t":"2026-12-30T11:55:13.250Z","proxy":"direct","health":{"n":1,"fail":1,"errPct":100,"p50":106,"p95":106,"cf403":1},"front":"200","login":"200","admin":"200","blackout":false}]
